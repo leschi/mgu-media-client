@@ -76,7 +76,7 @@ if (process.platform === 'linux') test('airplay: the receiver process, its state
         assert.strictEqual(air.active(), false);
         air.start(480, 270); v.start();
         await until(() => air.state.phase === 'waiting', 'waiting');
-        assert.ok(/^\d{6}$/.test(air.state.code), air.state.code);
+        assert.ok(/^\d{4}$/.test(air.state.code), air.state.code);       // (password and PIN alike)
         await until(() => air.state.frame && client.frames.length > 2, 'frames');
         const args = JSON.parse(fs.readFileSync(data + '/args', 'utf8'));
         assert.strictEqual(args[args.indexOf('-w') + 1], air.state.code);

@@ -4,7 +4,10 @@
    sign-in on another connection then ended the receiver (strcmp with NULL), and a second connection's 401 made the
    first one's sign-in wrong,
  - a phone (its address) that signed in once is not asked again while the receiver runs,
- - the parts of the Authorization line are found in any order, a missing one is a wrong sign-in (it was a crash)."""
+ - the parts of the Authorization line are found in any order, a missing one is a wrong sign-in (it was a crash),
+ - PIN pairing (pair-setup-pin, which some iPhones always take): its SRP proof is SHA-1, 20 bytes; UxPlay e0b5309
+   (2026-09) wanted 64 and refused every one. The PIN is the password (the code shown); a phone paired so is not asked
+   for the password again."""
 import sys
 d = sys.argv[1]
 
@@ -19,7 +22,7 @@ def sub(f, pairs):
 
 
 sub('raop_handlers.h', [
-    ("static void\nraop_handler_setup(raop_conn_t *conn,", """/* the phones that signed in (addresses), the latest ones */
+    ("static void\nraop_handler_pairsetup_pin(raop_conn_t *conn,", """/* the phones that signed in (addresses), the latest ones */
 static unsigned char mgu_known[16][16];
 static int mgu_known_len[16], mgu_known_n;
 static bool mgu_is_known(raop_conn_t *conn) {
@@ -35,7 +38,26 @@ static void mgu_remember(raop_conn_t *conn) {
 }
 
 static void
-raop_handler_setup(raop_conn_t *conn,"""),
+raop_handler_pairsetup_pin(raop_conn_t *conn,"""),
+    # (the code on the app's page is the PIN: no random one of the library's)
+    ('    logger_log(raop->logger, LOGGER_INFO, "client sent PAIR-PIN-START request");\n',
+     '    logger_log(raop->logger, LOGGER_INFO, "client sent PAIR-PIN-START request");\n'
+     '    if (raop->callbacks.passwd) { int pwl = 0; if (raop->callbacks.passwd(raop->callbacks.cls, &pwl) && pwl > 0) return; }\n'),
+    # (a phone paired with the PIN comes back with pair-verify alone, as with -pin)
+    ("    if (pairing_session_check_handshake_status(conn->session)) {\n        if (raop->use_pin) {",
+     "    if (pairing_session_check_handshake_status(conn->session)) {\n        if (raop->use_pin || raop->callbacks.passwd) {"),
+    ("        if (client_proof_len != sizeof(proof)) {", "        if (client_proof_len < 20 || client_proof_len > sizeof(proof)) {"),
+    ("        memcpy(proof, client_proof, sizeof(proof));\n", "        memcpy(proof, client_proof, client_proof_len);\n"),
+    ("        if (raop->pin < 10000) {\n", """        if (!raop->pin && raop->callbacks.passwd) {
+            int pwl = 0;
+            const char *pw = raop->callbacks.passwd(raop->callbacks.cls, &pwl);
+            if (pw && pwl > 0) snprintf(pin, sizeof pin, "%s", pw);
+        }
+        if (raop->pin < 10000) {
+"""),
+    ('            logger_log(raop->logger, LOGGER_DEBUG, "pair-pin-setup success\\n");\n', """            logger_log(raop->logger, LOGGER_INFO, "sign-in: paired with the code");
+            mgu_remember(conn);
+"""),
     ("        if (!conn->authenticated && raop->callbacks.passwd) {\n", """        if (!conn->authenticated && mgu_is_known(conn)) {
             conn->authenticated = true;
             logger_log(raop->logger, LOGGER_INFO, "sign-in: this phone signed in before");

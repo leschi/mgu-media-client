@@ -96,7 +96,8 @@ function run(keepCode) {
     if (child || !wanted) return;
     clearTimeout(restartT); restartT = null;
     if (!fs.existsSync(BIN)) { update({ phase: 'error', error: 'the receiver is missing' }); return; }
-    const code = keepCode && state.code ? state.code : String(100000 + crypto.randomBytes(4).readUInt32LE(0) % 900000);
+    // four digits: the code is the password and, for the phones that pair with a PIN instead, the PIN
+    const code = keepCode && /^[0-9]{4}$/.test(state.code) ? state.code : String(1000 + crypto.randomBytes(4).readUInt32LE(0) % 9000);
     const file = '/dev/shm/mgu-video-airplay-' + process.getuid() + '-' + process.pid + '-' + (++session);
     const args = ['-n', wanted.name, '-m', device(), '-w', code, '-f', file, '-p', '7110', '-l', LEASE, '-t', DATA, '-k', path.join(DATA, 'key')].concat(online() ? ['-u'] : []);
     oldFrame = '';
