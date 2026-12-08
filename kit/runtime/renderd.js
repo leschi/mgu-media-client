@@ -26,13 +26,16 @@ const rec = require('./record');
 // link): an older renderer still installed beside mgu-render never gets the apps
 const SOCKETS = process.env.MGU_RENDERD_SOCKET ? [process.env.MGU_RENDERD_SOCKET] : ['/run/mgu-renderd/renderd.sock', '/run/mgu-render/render.sock'];
 const SOCKET = SOCKETS[0];
-const isSocket = (p) => { try { return fs.statSync(p).isSocket(); } catch (e) { return false; } };
+// (a Windows named pipe, the emulator's renderer on a PC (kit/tools/emu.js), is no file stat() can call a socket:
+// without this the app finds no renderer, draws in software and gets no touch)
+const isPipe = (p) => process.platform === 'win32' && String(p).toLowerCase().indexOf('\\\\.\\pipe\\') === 0;
+const isSocket = (p) => { if (isPipe(p)) return true; try { return fs.statSync(p).isSocket(); } catch (e) { return false; } };
 const M = { HELLO: 1, PLACE: 2, SHOW: 3, ATLAS: 4, RAMP: 5, LAYER: 6, FRAME: 7, DROP_LAYER: 8, IMAGE: 9, GRAB: 10, VIDEO: 13, DROP_VIDEO: 14 };
 const E = { READY: 101, TICK: 102, ERROR: 103, STATS: 104, CCU: 105 };
 // touch (mgu-render, IterioDev's mgu-renderd): message 9 is CLAIM there; 105 and 106 come back as TOUCH and CLOSED
 const CLAIM = 9, TOUCH = 105, CLOSED = 106;
 // mgu-render/1 (mgu-store native/mgu-render/PROTOCOL.md)
-const X = { MODE: 0x4d520001, GRAB: 0x4d520002, PIXMAP: 0x4d520003, PIXELS: 0x4d520004, READY: 0x4d520101, STATE: 0x4d520102, CCU: 0x4d520103 };
+const X = { MODE: 0x4d520001, GRAB: 0x4d520002, PIXMAP: 0x4d520003, PIXELS: 0x4d520004, PNG: 0x4d520007, READY: 0x4d520101, PICTURE: 0x4d520105, STATE: 0x4d520102, CCU: 0x4d520103 };
 const X_MODE_LAYER = 1;
 
 function msg(type, payload) {
@@ -68,6 +71,7 @@ class RenderClient extends EventEmitter {
         this.native = false;         // this connection speaks mgu-render/1 (X_READY came)
         this.info = null;            // X_READY: { touch, controller, frontGate }
         this.area = null;            // X_READY: the app area { x, y, w, h } (screen px), null: not told
+        this.pictures = new Map();   // X_PICTURE: id -> { w, h } of the PNG files the renderer decoded (pngPicture)
         this.onScreen = null;        // X_STATE: the renderer shows us (null: not told)
     }
 
@@ -185,7 +189,7 @@ class RenderClient extends EventEmitter {
         if (this.sock) this.sock.destroy();
         if (this.fd !== null) { fs.closeSync(this.fd); this.fd = null; }
     }
-    _reset() { this.resGen = (this.resGen || 0) + 1; this.sent.atlas.clear(); this.sent.ramp.clear(); this.sent.layer.clear(); this.sent.image.clear(); this.sent.video.clear(); this.waiting = false; }
+    _reset() { this.resGen = (this.resGen || 0) + 1; this.pictures = new Map(); this.sent.atlas.clear(); this.sent.ramp.clear(); this.sent.layer.clear(); this.sent.image.clear(); this.sent.video.clear(); this.waiting = false; }
     _write(b) {
         if (this.fd !== null) { fs.writeSync(this.fd, b); return true; }
         return this.sock && this.connected ? this.sock.write(b) : false;
@@ -218,7 +222,7 @@ class RenderClient extends EventEmitter {
             if (type === X.READY && p.length >= 12) {
                 const caps = p.readUInt32LE(8);
                 this.native = true;
-                this.info = { touch: !!(caps & 1), controller: !!(caps & 2), frontGate: !!(caps & 4), pixmap: !!(caps & 8), video: !!(caps & 16),
+                this.info = { touch: !!(caps & 1), controller: !!(caps & 2), frontGate: !!(caps & 4), pixmap: !!(caps & 8), video: !!(caps & 16), png: !!(caps & 512),
                     maxPixmap: p.length >= 48 ? p.readUInt32LE(44) : 2048 };
                 // the app area (where the HMI leaves room for apps, in screen px): after the embed box
                 this.area = p.length >= 44 ? { x: p.readInt32LE(28), y: p.readInt32LE(32), w: p.readInt32LE(36), h: p.readInt32LE(40) } : null;
@@ -241,6 +245,11 @@ class RenderClient extends EventEmitter {
                 if (on !== this.onScreen) this.log.info('renderd: ' + (on ? 'on screen' : 'not on screen') + (front ? '' : ' (not in front)'));
                 this.onScreen = on;
                 this.emit('state', { onScreen: on, front });
+            } else if (this.native && type === X.PICTURE && p.length >= 12) {
+                // the picture X_PNG made, at its size after scaling (0 0: none)
+                const id = p.readUInt32LE(0), w = p.readUInt32LE(4), h = p.readUInt32LE(8);
+                this.pictures.set(id, { w, h });
+                this.emit('picture', id, w, h);
             } else if (this.native && type === X.CCU && p.length >= 5) {
                 this.emit('ccu', {
                     frontSequenceNumberOperatingElement: p[0], frontRotaryEncoderOperation: p.readUInt16BE(1),
@@ -366,6 +375,17 @@ class RenderClient extends EventEmitter {
      * with op 18 (Recorder.pixmap). Dropped by the renderer with the other resources (a new size, a new
      * connection): resGen changes then, and the app defines it and sends all its pixels again.
      */
+/**
+     * A PNG file the renderer decodes itself (mgu-render 0.6.30+, X_READY caps 512): picture `id`, scaled so no side is
+     * over max (1..1024), drawn with op 18 as a pixmap. Its size comes back (X_PICTURE: this.pictures, 'picture').
+     * false: the renderer does not take PNG files (decode and send pixels then).
+     */
+    pngPicture(id, max, file) {
+        if (!this.native || !this.info || !this.info.png || !this.ready) return false;
+        this.pictures.delete(id);
+        const head = Buffer.alloc(8); head.writeUInt32LE(id, 0); head.writeUInt32LE(Math.max(1, Math.min(1024, max | 0)), 4);
+        return this._write(msg(X.PNG, Buffer.concat([head, file])));
+    }
     pixmapDef(id, w, h, format, filter) {
         if (!this.ready || !this.native) return false;
         return this._write(this._u32msg(X.PIXMAP, [id, w, h, format || 2, filter == null ? 1 : filter]));

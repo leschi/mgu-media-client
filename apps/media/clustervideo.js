@@ -119,6 +119,7 @@ class ClusterVideo {
         // (as waze-on-cluster: the middle is ours only in the cluster's Map view, or with it off)
         if (this.stockSince && Date.now() - this.stockSince > 8000) return this.target === 'map' ? 'NOT SHOWN: BMW content holds the cluster middle - set Instrument cluster >' +
             ' Central display area to Map view (or Off), as Waze needs; or choose Whole cluster / HUD' : 'NOT SHOWN: BMW content holds its place - ' + this.waitWhy;
+        if (this.quarantined) return 'NOT SHOWN: the Cluster renderer keeps this app off the cluster until the car is switched off and on (' + this.quarantined + ')';
         if (/video buffers/.test(this.refusedWhy)) return 'NOT SHOWN: other apps hold both video places - in Maps on cluster turn the HUD or the cluster map off';
         if (this.refusedWhy) return 'NOT SHOWN: Cluster renderer refused it - ' + this.refusedWhy;
         if (this.crSince && Date.now() - this.crSince > 8000) return 'NOT SHOWN: the Cluster renderer does not answer - is it installed (MGU Store)?';
@@ -224,6 +225,8 @@ class ClusterVideo {
             if (op === 'layer' && ref && ref === this.layer) this._refused(reason);
             else if (op !== 'frame' && (!ref || ref === this.layer)) this._event('refused ' + op + ': ' + reason);
         });
+        // (cluster-render 0.9.0: an app whose layers kept making the cluster restart is kept off it until the next ignition)
+        on('quarantine', (reason) => { this.quarantined = reason || ''; if (reason) this._event('kept off the cluster: ' + reason); });
         on('budget', (cap, max, reason) => { this.budget = 'upload cap ' + cap + ' KB/s' + (reason ? ' (' + reason + ')' : ''); this._event(this.budget); });
         this.cr.connect();
     }
@@ -262,7 +265,7 @@ class ClusterVideo {
         // z: over the map's own video (of one z the newer layer is on top: the map's, made again, hid this one)
         // others_fps (cluster-render 0.8.0): while this is shown the other apps' videos (the map) are written
         // 15 times a second at most, so the upload budget goes to this one
-        this.layer = this.cr.video(Object.assign({ target: this.target, klass: 'content', z: 100, contend: 1, vw: w, vh: h, fps: 30, stall_ms: 30000 },
+        this.layer = this.cr.video(Object.assign({ target: this.target, klass: 'content', z: 100, contend: 1, vw: w, vh: h, fps: 30, stall_ms: 30000, fresh_ms: 300 },
             this.cr.othersFps ? { others_fps: 15 } : {}, this.rect));
         this.atlas = Buffer.alloc(w * h * 3 / 2);
         this.showing = !!this.layer;

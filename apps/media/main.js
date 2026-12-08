@@ -247,7 +247,8 @@ mgu.run({
                 clearTimeout(picTimer);
                 picTimer = setTimeout(() => {
                     pics.set(img, 'loading');
-                    jf.image(img, PIC.w, PIC.h).then((b) => png.decode(b)).then((d) => pics.set(img, d), (e) => { pics.set(img, 'none'); log.warn(e.message); })
+                    // (the file as it came: a renderer that decodes PNG takes it as it is, else it is decoded here, once)
+                    jf.image(img, PIC.w, PIC.h).then((b) => pics.set(img, { file: b }), (e) => { pics.set(img, 'none'); log.warn(e.message); })
                         .then(() => { while (pics.size > 16) pics.delete(pics.keys().next().value); if (picWant === img) picWant = null; touch(); });
                 }, 300);
             }
@@ -265,6 +266,21 @@ mgu.run({
         function drawPic(cv, t, img, x, y) {
             const p = picture(img), g = pixGpu();
             if (!p || !g || typeof cv.pixmap !== 'function') return;
+            // the renderer decodes the PNG itself (mgu-render 0.6.30+): sent once, drawn at its size, centred in the box
+            if (g.info.png && g.pngPicture) {
+                if (g !== pm.g || g.resGen !== pm.gen || pm.img !== img || !pm.png) {
+                    pm = { g, gen: g.resGen, img, bg: '', png: true };
+                    if (!g.pngPicture(PIX_ID, Math.max(PIC.w, PIC.h), p.file)) { pm.png = false; return; }
+                    if (!g.onPic) { g.onPic = true; g.on('picture', () => touch()); }
+                }
+                const sz = g.pictures && g.pictures.get(PIX_ID);
+                if (!sz || !sz.w || !sz.h) return;
+                const s = Math.min(PIC.w / sz.w, PIC.h / sz.h), w = Math.round(sz.w * s), h = Math.round(sz.h * s);
+                cv.pixmap(PIX_ID, x + Math.round((PIC.w - w) / 2), y, w, h);
+                return;
+            }
+            if (!p.rgba) { try { Object.assign(p, png.decode(p.file)); } catch (e) { pics.set(img, 'none'); log.warn('picture: ' + e.message); return; } }
+            if (pm.png) pm = { g: null, gen: -1, img: null, bg: '' };
             if (g !== pm.g || g.resGen !== pm.gen) { g.pixmapDef(PIX_ID, PIC.w, PIC.h, 2, 1); pm = { g, gen: g.resGen, img: null, bg: '' }; }
             const bg = String(t.bg);
             if (pm.img !== img || pm.bg !== bg) {
