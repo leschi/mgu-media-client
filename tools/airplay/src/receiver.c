@@ -1299,7 +1299,7 @@ int main(int argc, char **argv)
     if (!raop) return 1;
     raop_set_log_callback(raop, cb_log, NULL);
     raop_set_log_level(raop, getenv("MGU_AIRPLAY_LOG") ? LOGGER_DEBUG : LOGGER_INFO);
-    if (raop_init2(raop, 0 /* as bmw-airplay: a second connection gets 409 and does not end the signed-in one */, mac, key)) { say("error the receiver does not start"); return 1; }
+    if (raop_init2(raop, 0 /* as bmw-airplay: a second connection gets 409 and does not end the signed-in one */, mac, "" /* a new key each start, as bmw-airplay (no keyfile): a phone does not try an old pairing */)) { say("error the receiver does not start"); return 1; }
     raop_set_plist(raop, "width", 1280);
     raop_set_plist(raop, "height", 720);
     raop_set_plist(raop, "refreshRate", 30);
