@@ -1736,3 +1736,97 @@ Outside air with each run	每次测试记录车外空气
 Show (pressure from the engine unit)	显示（大气压力取自发动机控制单元）
 Show, times corrected to standard air (SAE J1349)	显示，时间修正至标准空气（SAE J1349）
 Off (no engine unit requests)	关闭（不查询发动机控制单元）
+(empty)	（空）
+1. On your phone open the Jellyfin app (or the web page), signed in	1. 在手机打开 Jellyfin 应用或网页并登录
+10 min	10 分钟
+10 minutes	10 分钟
+10 minutes (about 100 MB, emptied at the end)	10 分钟（约 100 MB，播放结束后清理）
+15 seconds (in memory only, as before)	15 秒（仅使用内存）
+2 minutes	2 分钟
+2. Your profile -> Quick Connect, enter this code:	2. 打开个人资料 › 快速连接，输入以下代码：
+Ahead	前方
+App	应用
+Automatic	自动
+BMW's media player	宝马原车媒体播放器
+BMW's own	BMW 原厂
+Bar	条形
+Bitrate	码率
+Centre	居中
+Channel	频道
+Channels	频道
+Cluster	仪表
+Cluster middle (between the gauges)	仪表中央（两侧表盘之间）
+Compatible (as before 0.6.2)	兼容模式（沿用 0.6.2 之前的方式）
+Connect	连接
+Connecting the video to the screen...	正在连接视频显示…
+Continue watching	继续观看
+Data	数据
+Date	日期
+Debug on (technical details on the Player page, the Diag page)	开启调试（在播放和诊断页面查看技术信息）
+Disconnect	断开连接
+Drawing failed:	画面渲染失败：
+ETA	预计到达时间
+Enter by hand	手动输入
+Error:	错误：
+Finished	播放结束
+From	起始值
+Full screen (normal)	全屏（常规）
+GPU	GPU 硬件渲染
+General	通用
+HUD	抬头显示
+Head-up display	抬头显示
+Instrument cluster	仪表盘
+Last	上次
+Loading	正在加载
+Look	外观
+MGU display (this screen, the Player page)	中控屏（播放页面）
+MGU display video	中控视频显示模式
+Max	最大
+Media Client	Jellyfin 媒体客户端
+Mode	模式
+Music	音乐
+Next	下一项
+Offset	偏移
+Or from your phone: the Jellyfin app, signed in as	也可在手机打开 Jellyfin，使用以下账号登录：
+Own player (as AirPlay)	应用播放器（与 AirPlay 相同）
+Page	页码
+Pause	暂停
+Paused	已暂停
+Paused:	已暂停：
+Player	播放器
+Playing	正在播放
+Position	位置
+Previous	上一项
+Quick Connect	快速连接
+Resume	继续
+Resume videos where you stopped	从上次的位置继续播放视频
+Select	选择
+Send	发送
+Sharp	锐利
+Sharp (640x360; 15 fps on the cluster / HUD to fit their upload limit)	清晰（640 × 360，仪表和 HUD 限为 15 帧）
+Sign in	登录
+Sign out (forget the access token)	退出登录（清除访问令牌）
+Size	尺寸
+Small	小
+Smooth (480x270, 30 fps)	流畅（480 × 270，30 帧）
+Sound	声音
+Sound of the films	影片音频输出
+Stop	停止
+Store	应用商店
+The car signs in by itself once the code is entered (no password here).	输入代码后，车机会自动登录。
+Title and picture for BMW's media display	在宝马媒体页面显示标题和封面
+Track	赛道
+Version	版本
+Video buffer (fetched ahead onto the unit's flash)	视频缓冲（预先下载到车机存储）
+Video on	视频显示位置
+Video quality	视频画质
+Videos	视频
+Videos and music from your Jellyfin server: video on the instrument cluster (middle or whole) or the HUD - the picture only while parked, the sound through the car's speakers also while driving. Enter the server's address, then sign in with Quick Connect (a code in your Jellyfin app) or user name and password.	连接自己的 Jellyfin 服务器，浏览和播放音乐、视频。视频显示沿用原版驻车条件。
+View	查看
+Whole cluster	整块仪表
+frames	帧
+iDrive controller	iDrive 控制器
+none	无
+segment	片段
+the playlist	播放列表
+videos	个视频
